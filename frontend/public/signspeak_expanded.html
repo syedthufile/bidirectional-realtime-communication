@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignSpeak — Expanded Vocabulary</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #090d10; --bg2: #111820; --bg3: #1a2430; --card: #131c24;
+  --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.14);
+  --text: #e2e8f0; --text2: #8fa0b4; --text3: #4a6070;
+  --green: #00e5a0; --green-dim: rgba(0,229,160,0.1); --green-glow: rgba(0,229,160,0.2);
+  --amber: #f5a623; --amber-dim: rgba(245,166,35,0.1);
+  --red: #ff4d6d; --red-dim: rgba(255,77,109,0.1);
+  --blue: #4d9fff; --blue-dim: rgba(77,159,255,0.1);
+  --violet: #a78bfa; --violet-dim: rgba(167,139,250,0.1);
+  --mono: 'DM Mono', monospace; --serif: 'Playfair Display', serif;
+}
+body { font-family: var(--mono); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 1.5rem 1rem 4rem; }
+
+.header { text-align: center; margin-bottom: 1.5rem; animation: fadeDown 0.5s ease both; }
+.header h1 { font-family: var(--serif); font-size: 2.4rem; font-weight: 700; letter-spacing: -0.02em; }
+.header h1 em { color: var(--green); font-style: normal; }
+.header p { font-size: 0.68rem; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 4px; }
+
+.app { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 1rem; }
+
+/* ── Camera row ── */
+.cam-row { display: grid; grid-template-columns: 1fr 280px; gap: 1rem; animation: fadeDown 0.5s 0.08s ease both; }
+
+.cam-wrap { position: relative; background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; aspect-ratio: 4/3; }
+#videoEl { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+#overlayCanvas { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }
+
+.cam-badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.6); border: 1px solid var(--border2); border-radius: 6px; padding: 4px 10px; font-size: 0.64rem; letter-spacing: 0.07em; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
+.dot.live { background: var(--green); animation: blink 1.2s ease-in-out infinite alternate; }
+.dot.loading { background: var(--amber); animation: blink 0.5s ease-in-out infinite alternate; }
+
+.start-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(9,13,16,0.88); gap: 0.75rem; cursor: pointer; }
+.start-overlay .ico { font-size: 2.2rem; opacity: 0.7; }
+.start-overlay p { font-size: 0.72rem; color: var(--text2); text-align: center; padding: 0 2rem; line-height: 1.6; }
+.start-overlay .sbtn { background: var(--green); color: #000; font-family: var(--mono); font-size: 0.72rem; font-weight: 500; padding: 8px 20px; border-radius: 8px; border: none; cursor: pointer; letter-spacing: 0.05em; }
+
+/* ── Detection panel ── */
+.detect-panel { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.detected-sign { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 160px; }
+.sign-big { font-size: 3.5rem; line-height: 1; transition: all 0.2s; }
+.sign-name { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; color: var(--green); transition: all 0.2s; }
+.sign-spoken { font-size: 0.65rem; color: var(--text3); letter-spacing: 0.05em; }
+.sign-cat { font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; }
+.no-sign { color: var(--text3); font-size: 0.72rem; letter-spacing: 0.04em; }
+
+.conf-bar-wrap { width: 100%; height: 3px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+.conf-bar { height: 100%; background: var(--green); border-radius: 2px; transition: width 0.15s; }
+
+.add-btn { background: var(--green-dim); border: 1px solid rgba(0,229,160,0.22); color: var(--green); font-family: var(--mono); font-size: 0.7rem; padding: 9px; border-radius: 10px; cursor: pointer; letter-spacing: 0.05em; transition: all 0.12s; width: 100%; }
+.add-btn:hover { background: rgba(0,229,160,0.18); }
+.add-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* ── Vocabulary browser ── */
+.vocab-section { animation: fadeDown 0.5s 0.14s ease both; }
+
+.cat-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.cat-tab { font-family: var(--mono); font-size: 0.67rem; padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg2); cursor: pointer; letter-spacing: 0.04em; color: var(--text2); transition: all 0.12s; white-space: nowrap; }
+.cat-tab:hover { background: var(--bg3); }
+.cat-tab.active { color: #000; border-color: transparent; }
+
+.vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+.vocab-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 0.5rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform 0.12s, border-color 0.12s, background 0.12s; user-select: none; position: relative; }
+.vocab-card:hover { transform: translateY(-2px); border-color: var(--border2); background: var(--bg3); }
+.vocab-card.camera-only { border-style: dashed; }
+.vocab-card .vc-emoji { font-size: 1.8rem; line-height: 1; }
+.vocab-card .vc-gloss { font-size: 0.62rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text2); text-align: center; line-height: 1.2; }
+.vocab-card .vc-spoken { font-size: 0.58rem; color: var(--text3); text-align: center; }
+.vocab-card .cam-icon { position: absolute; top: 5px; right: 6px; font-size: 0.55rem; opacity: 0.5; }
+
+/* ── Sentence builder ── */
+.sentence-section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.5rem; animation: fadeDown 0.5s 0.2s ease both; }
+.section-label { font-size: 0.63rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 0.6rem; }
+.sentence-display { min-height: 44px; font-family: var(--serif); font-size: 1.4rem; font-weight: 400; color: var(--text); line-height: 1.4; margin-bottom: 0.75rem; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.word-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 2px 9px; font-size: 1rem; cursor: pointer; transition: all 0.12s; font-family: var(--mono); color: var(--text); }
+.word-chip:hover { background: var(--red-dim); border-color: rgba(255,77,109,0.3); color: var(--red); }
+.placeholder-txt { color: var(--text3); font-family: var(--mono); font-size: 0.75rem; }
+.actions-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em; padding: 7px 15px; border-radius: 8px; border: 1px solid var(--border2); cursor: pointer; transition: all 0.12s; background: var(--bg2); color: var(--text); }
+.btn:hover { background: var(--bg3); }
+.btn-green { background: var(--green); color: #000; border-color: var(--green); font-weight: 500; }
+.btn-green:hover { opacity: 0.88; }
+.btn-green:disabled { opacity: 0.35; cursor: default; }
+.btn-red { background: var(--red-dim); color: var(--red); border-color: rgba(255,77,109,0.2); }
+.speed-wrap { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.speed-wrap label { font-size: 0.63rem; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; }
+.speed-wrap input[type=range] { width: 70px; accent-color: var(--green); }
+.speed-wrap span { font-size: 0.68rem; color: var(--green); min-width: 30px; }
+
+/* ── Output ── */
+.output-section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.1rem 1.5rem; animation: fadeDown 0.5s 0.28s ease both; }
+.output-text { font-family: var(--serif); font-size: 1.1rem; color: var(--text2); min-height: 32px; line-height: 1.7; margin-bottom: 0.5rem; }
+.output-text .speaking-word { color: var(--green); border-bottom: 1.5px solid var(--green); }
+.status-row { display: flex; align-items: center; gap: 8px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
+.status-dot.speaking { background: var(--green); animation: blink 0.6s ease-in-out infinite alternate; }
+.status-dot.ready { background: var(--blue); }
+.status-txt { font-size: 0.67rem; color: var(--text3); }
+.wave { display: flex; align-items: center; gap: 3px; height: 22px; margin-left: auto; }
+.wave .b { width: 3px; height: 4px; background: var(--green); border-radius: 2px; opacity: 0.25; }
+.wave.active .b { animation: wv 0.5s ease-in-out infinite alternate; }
+.wave.active .b:nth-child(2) { animation-delay: 0.07s; }
+.wave.active .b:nth-child(3) { animation-delay: 0.14s; }
+.wave.active .b:nth-child(4) { animation-delay: 0.21s; }
+.wave.active .b:nth-child(5) { animation-delay: 0.28s; }
+.wave.active .b:nth-child(6) { animation-delay: 0.14s; }
+.wave.active .b:nth-child(7) { animation-delay: 0.07s; }
+
+.notice { font-size: 0.6rem; color: var(--text3); text-align: center; margin-top: 0.25rem; letter-spacing: 0.03em; }
+
+/* Loading */
+#loadingScreen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; z-index: 100; }
+#loadingScreen h2 { font-family: var(--serif); font-size: 1.8rem; }
+#loadingScreen p { font-size: 0.7rem; color: var(--text3); letter-spacing: 0.06em; }
+.spinner { width: 34px; height: 34px; border: 2px solid var(--border2); border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+@keyframes blink { to { opacity: 0.25; } }
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes wv { to { height: 18px; opacity: 1; } }
+</style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <h2>SignSpeak</h2>
+  <p id="loadMsg">Loading hand detection model...</p>
+</div>
+
+<div class="header">
+  <h1>Sign<em>Speak</em></h1>
+  <p>Word-level sign language · Camera detection · Audio output</p>
+</div>
+
+<div class="app">
+
+  <!-- Camera + Detection -->
+  <div class="cam-row">
+    <div class="cam-wrap">
+      <video id="videoEl" autoplay playsinline muted></video>
+      <canvas id="overlayCanvas"></canvas>
+      <div class="cam-badge">
+        <div class="dot" id="camDot"></div>
+        <span id="camLabel">Camera off</span>
+      </div>
+      <div class="start-overlay" id="startOverlay" onclick="startCamera()">
+        <div class="ico">📷</div>
+        <p>Click to enable camera.<br>Hold a hand gesture steady to auto-detect a sign.</p>
+        <button class="sbtn">Enable Camera</button>
+      </div>
+    </div>
+
+    <div class="detect-panel">
+      <div class="detected-sign" id="detectedSign">
+        <div class="no-sign">Show your hand to detect a sign</div>
+      </div>
+      <button class="add-btn" id="addBtn" disabled onclick="addDetectedSign()">+ Add detected sign to sentence</button>
+    </div>
+  </div>
+
+  <!-- Vocabulary Browser -->
+  <div class="vocab-section">
+    <div class="cat-bar" id="catBar"></div>
+    <div class="vocab-grid" id="vocabGrid"></div>
+  </div>
+
+  <!-- Sentence Builder -->
+  <div class="sentence-section">
+    <div class="section-label">Sentence — click a word chip to remove it</div>
+    <div class="sentence-display" id="sentenceDisplay">
+      <span class="placeholder-txt">Select signs above or use camera...</span>
+    </div>
+    <div class="actions-row">
+      <button class="btn btn-green" id="speakBtn" onclick="speakSentence()" disabled>▶ Speak</button>
+      <button class="btn btn-red" onclick="clearSentence()">Clear</button>
+      <div class="speed-wrap">
+        <label>Speed</label>
+        <input type="range" min="0.5" max="2" step="0.1" value="1" oninput="updateSpeed(this.value)">
+        <span id="speedVal">1.0×</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Output -->
+  <div class="output-section">
+    <div class="section-label">Audio output</div>
+    <div class="output-text" id="outputText">—</div>
+    <div class="status-row">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-txt" id="statusTxt">Start camera or tap a sign card</span>
+      <div class="wave" id="wave">
+        <div class="b"></div><div class="b"></div><div class="b"></div>
+        <div class="b"></div><div class="b"></div><div class="b"></div>
+        <div class="b"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="notice">MediaPipe Hands runs locally · No video uploaded · Web Speech API · 📷 = camera-detectable gesture</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script>
+// ══════════════════════════════════════════════════════════
+// LANDMARK HELPERS
+// ══════════════════════════════════════════════════════════
+const lmF = (lm, i) => lm[i];
+
+function fingerUp(lm, tipIdx, pipIdx) {
+  return lm[tipIdx].y < lm[pipIdx].y - 0.03;
+}
+function indexUp(lm)  { return fingerUp(lm, 8, 6);  }
+function middleUp(lm) { return fingerUp(lm, 12, 10); }
+function ringUp(lm)   { return fingerUp(lm, 16, 14); }
+function pinkyUp(lm)  { return fingerUp(lm, 20, 18); }
+
+function thumbUp(lm)   { return lm[4].y < lm[3].y - 0.05 && lm[4].y < lm[8].y; }
+function thumbDown(lm) { return lm[4].y > lm[3].y + 0.05 && lm[4].y > lm[8].y; }
+function thumbOut(lm)  { return Math.abs(lm[4].x - lm[2].x) > 0.06; }
+
+function allUp(lm)  { return indexUp(lm) && middleUp(lm) && ringUp(lm) && pinkyUp(lm); }
+function fist(lm)   { return !indexUp(lm) && !middleUp(lm) && !ringUp(lm) && !pinkyUp(lm); }
+
+function palmFwd(lm) { return lm[17].x < lm[5].x; }  // mirrored
+
+function pinch(lm, a, b) {
+  return Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y) < 0.07;
+}
+function okSign(lm)   { return pinch(lm, 4, 8) && middleUp(lm) && ringUp(lm) && pinkyUp(lm); }
+function curlIndex(lm){ return !indexUp(lm) && middleUp(lm) && ringUp(lm) && pinkyUp(lm); }
+
+// ══════════════════════════════════════════════════════════
+// VOCABULARY — 80+ signs across 9 categories
+// detect: null = tap-only (no camera gesture bound)
+// detect: fn  = camera-detectable
+// ══════════════════════════════════════════════════════════
+const VOCAB = {
+  greetings: {
+    label: 'Greetings', color: '#00e5a0',
+    signs: [
+      { emoji:'✋', word:'HELLO',       spoken:'hello',          detect: lm => allUp(lm) && palmFwd(lm) },
+      { emoji:'👋', word:'HI',          spoken:'hi',             detect: lm => allUp(lm) && !palmFwd(lm) },
+      { emoji:'✌️', word:'GOODBYE',     spoken:'goodbye',        detect: null },
+      { emoji:'🙏', word:'THANK YOU',   spoken:'thank you',      detect: null },
+      { emoji:'😊', word:'PLEASE',      spoken:'please',         detect: null },
+      { emoji:'🤝', word:'NICE TO MEET',spoken:'nice to meet you', detect: null },
+      { emoji:'🌅', word:'GOOD MORNING',spoken:'good morning',   detect: null },
+      { emoji:'🌙', word:'GOOD NIGHT',  spoken:'good night',     detect: null },
+      { emoji:'😔', word:'SORRY',       spoken:'sorry',          detect: null },
+      { emoji:'🎉', word:'WELCOME',     spoken:'welcome',        detect: null },
+    ]
+  },
+  people: {
+    label: 'People', color: '#4d9fff',
+    signs: [
+      { emoji:'🙋', word:'I / ME',      spoken:'I',              detect: lm => indexUp(lm) && !middleUp(lm) && !ringUp(lm) && !pinkyUp(lm) && !thumbUp(lm) },
+      { emoji:'👉', word:'YOU',         spoken:'you',            detect: null },
+      { emoji:'👨', word:'HE',          spoken:'he',             detect: null },
+      { emoji:'👩', word:'SHE',         spoken:'she',            detect: null },
+      { emoji:'👥', word:'WE',          spoken:'we',             detect: null },
+      { emoji:'👶', word:'BABY',        spoken:'baby',           detect: null },
+      { emoji:'👧', word:'GIRL',        spoken:'girl',           detect: null },
+      { emoji:'👦', word:'BOY',         spoken:'boy',            detect: null },
+      { emoji:'👨‍👩‍👧','word':'FAMILY',spoken:'family',          detect: null },
+      { emoji:'👴', word:'OLD',         spoken:'old',            detect: null },
+      { emoji:'👫', word:'FRIEND',      spoken:'friend',         detect: null },
+      { emoji:'👨‍🏫','word':'TEACHER', spoken:'teacher',         detect: null },
+    ]
+  },
+  feelings: {
+    label: 'Feelings', color: '#f472b6',
+    signs: [
+      { emoji:'😄', word:'HAPPY',       spoken:'happy',          detect: null },
+      { emoji:'😢', word:'SAD',         spoken:'sad',            detect: lm => fist(lm) && thumbDown(lm) },
+      { emoji:'😡', word:'ANGRY',       spoken:'angry',          detect: null },
+      { emoji:'😰', word:'SCARED',      spoken:'scared',         detect: null },
+      { emoji:'😴', word:'TIRED',       spoken:'tired',          detect: lm => fist(lm) && !thumbUp(lm) && !thumbDown(lm) },
+      { emoji:'🤒', word:'SICK',        spoken:'sick',           detect: null },
+      { emoji:'❤️', word:'LOVE',        spoken:'love',           detect: lm => indexUp(lm) && pinkyUp(lm) && thumbOut(lm) && !middleUp(lm) && !ringUp(lm) },
+      { emoji:'😕', word:'CONFUSED',    spoken:'confused',       detect: null },
+      { emoji:'🥳', word:'EXCITED',     spoken:'excited',        detect: null },
+      { emoji:'😌', word:'CALM',        spoken:'calm',           detect: null },
+      { emoji:'😤', word:'FRUSTRATED',  spoken:'frustrated',     detect: null },
+      { emoji:'🥺', word:'WORRIED',     spoken:'worried',        detect: null },
+    ]
+  },
+  actions: {
+    label: 'Actions', color: '#f5a623',
+    signs: [
+      { emoji:'🚶', word:'GO',          spoken:'go',             detect: null },
+      { emoji:'🛑', word:'STOP',        spoken:'stop',           detect: lm => allUp(lm) && !palmFwd(lm) },
+      { emoji:'🍽️', word:'EAT',         spoken:'eat',            detect: null },
+      { emoji:'💧', word:'DRINK',       spoken:'drink',          detect: null },
+      { emoji:'💤', word:'SLEEP',       spoken:'sleep',          detect: null },
+      { emoji:'📖', word:'LEARN',       spoken:'learn',          detect: null },
+      { emoji:'✋', word:'WAIT',         spoken:'wait',           detect: null },
+      { emoji:'🆘', word:'HELP',        spoken:'help',           detect: null },
+      { emoji:'🔄', word:'AGAIN',       spoken:'again',          detect: null },
+      { emoji:'👁️', word:'SEE',         spoken:'see',            detect: null },
+      { emoji:'🗣️', word:'TALK',        spoken:'talk',           detect: null },
+      { emoji:'🏃', word:'RUN',         spoken:'run',            detect: null },
+      { emoji:'🤔', word:'THINK',       spoken:'think',          detect: null },
+      { emoji:'✍️', word:'WRITE',       spoken:'write',          detect: null },
+      { emoji:'🎧', word:'LISTEN',      spoken:'listen',         detect: null },
+      { emoji:'🛒', word:'BUY',         spoken:'buy',            detect: null },
+    ]
+  },
+  daily: {
+    label: 'Daily Life', color: '#60a5fa',
+    signs: [
+      { emoji:'🏠', word:'HOME',        spoken:'home',           detect: null },
+      { emoji:'🏫', word:'SCHOOL',      spoken:'school',         detect: null },
+      { emoji:'🏥', word:'HOSPITAL',    spoken:'hospital',       detect: null },
+      { emoji:'🚽', word:'BATHROOM',    spoken:'bathroom',       detect: null },
+      { emoji:'🛏️', word:'BED',         spoken:'bed',            detect: null },
+      { emoji:'🍎', word:'FOOD',        spoken:'food',           detect: null },
+      { emoji:'💊', word:'MEDICINE',    spoken:'medicine',       detect: null },
+      { emoji:'🚗', word:'CAR',         spoken:'car',            detect: null },
+      { emoji:'📱', word:'PHONE',       spoken:'phone',          detect: null },
+      { emoji:'💻', word:'COMPUTER',    spoken:'computer',       detect: null },
+      { emoji:'📺', word:'TV',          spoken:'television',     detect: null },
+      { emoji:'🔑', word:'KEY',         spoken:'key',            detect: null },
+      { emoji:'💰', word:'MONEY',       spoken:'money',          detect: null },
+      { emoji:'🎒', word:'BAG',         spoken:'bag',            detect: null },
+      { emoji:'🚂', word:'TRAIN',       spoken:'train',          detect: null },
+    ]
+  },
+  food: {
+    label: 'Food & Drink', color: '#34d399',
+    signs: [
+      { emoji:'🍎', word:'APPLE',       spoken:'apple',          detect: null },
+      { emoji:'🍌', word:'BANANA',      spoken:'banana',         detect: null },
+      { emoji:'🍞', word:'BREAD',       spoken:'bread',          detect: null },
+      { emoji:'🍚', word:'RICE',        spoken:'rice',           detect: null },
+      { emoji:'🥛', word:'MILK',        spoken:'milk',           detect: null },
+      { emoji:'☕', word:'COFFEE',      spoken:'coffee',         detect: null },
+      { emoji:'🍵', word:'TEA',         spoken:'tea',            detect: null },
+      { emoji:'🍗', word:'CHICKEN',     spoken:'chicken',        detect: null },
+      { emoji:'🥕', word:'VEGETABLE',   spoken:'vegetable',      detect: null },
+      { emoji:'🍰', word:'CAKE',        spoken:'cake',           detect: null },
+      { emoji:'🍫', word:'CHOCOLATE',   spoken:'chocolate',      detect: null },
+      { emoji:'🍕', word:'PIZZA',       spoken:'pizza',          detect: null },
+    ]
+  },
+  time: {
+    label: 'Time', color: '#a78bfa',
+    signs: [
+      { emoji:'⏰', word:'NOW',         spoken:'now',            detect: null },
+      { emoji:'⏳', word:'LATER',       spoken:'later',          detect: null },
+      { emoji:'🕐', word:'TIME',        spoken:'time',           detect: null },
+      { emoji:'📅', word:'TODAY',       spoken:'today',          detect: null },
+      { emoji:'🌄', word:'TOMORROW',    spoken:'tomorrow',       detect: null },
+      { emoji:'⬅️', word:'YESTERDAY',  spoken:'yesterday',      detect: null },
+      { emoji:'⏱️', word:'MORNING',    spoken:'morning',        detect: null },
+      { emoji:'🌤️', word:'AFTERNOON',  spoken:'afternoon',      detect: null },
+      { emoji:'🌃', word:'EVENING',     spoken:'evening',        detect: null },
+      { emoji:'📆', word:'WEEK',        spoken:'week',           detect: null },
+      { emoji:'📅', word:'MONTH',       spoken:'month',          detect: null },
+      { emoji:'🗓️', word:'YEAR',        spoken:'year',           detect: null },
+    ]
+  },
+  numbers: {
+    label: 'Numbers', color: '#fb923c',
+    signs: [
+      { emoji:'1️⃣', word:'ONE',        spoken:'one',            detect: lm => indexUp(lm) && !middleUp(lm) && !ringUp(lm) && !pinkyUp(lm) },
+      { emoji:'2️⃣', word:'TWO',        spoken:'two',            detect: lm => indexUp(lm) && middleUp(lm) && !ringUp(lm) && !pinkyUp(lm) },
+      { emoji:'3️⃣', word:'THREE',      spoken:'three',          detect: lm => indexUp(lm) && middleUp(lm) && ringUp(lm) && !pinkyUp(lm) },
+      { emoji:'4️⃣', word:'FOUR',       spoken:'four',           detect: lm => indexUp(lm) && middleUp(lm) && ringUp(lm) && pinkyUp(lm) && !thumbUp(lm) },
+      { emoji:'5️⃣', word:'FIVE',       spoken:'five',           detect: lm => allUp(lm) && thumbUp(lm) },
+      { emoji:'0️⃣', word:'ZERO',       spoken:'zero',           detect: lm => okSign(lm) },
+      { emoji:'🔢', word:'MANY',        spoken:'many',           detect: null },
+      { emoji:'➕', word:'MORE',        spoken:'more',           detect: null },
+      { emoji:'➖', word:'LESS',        spoken:'less',           detect: null },
+      { emoji:'💯', word:'HUNDRED',     spoken:'hundred',        detect: null },
+    ]
+  },
+  questions: {
+    label: 'Questions', color: '#f87171',
+    signs: [
+      { emoji:'❓', word:'WHAT',        spoken:'what',           detect: null },
+      { emoji:'🕐', word:'WHEN',        spoken:'when',           detect: null },
+      { emoji:'📍', word:'WHERE',       spoken:'where',          detect: null },
+      { emoji:'👤', word:'WHO',         spoken:'who',            detect: null },
+      { emoji:'🔢', word:'HOW MANY',    spoken:'how many',       detect: null },
+      { emoji:'🤔', word:'WHY',         spoken:'why',            detect: null },
+      { emoji:'↕️', word:'HOW',         spoken:'how',            detect: null },
+      { emoji:'✅', word:'YES',         spoken:'yes',            detect: lm => thumbUp(lm) && !indexUp(lm) },
+      { emoji:'❌', word:'NO',          spoken:'no',             detect: lm => thumbDown(lm) && !indexUp(lm) },
+      { emoji:'🔁', word:'REPEAT',      spoken:'repeat that please', detect: null },
+    ]
+  },
+};
+
+// All camera-detectable gestures flat list (ordered for priority)
+const CAM_GESTURES = Object.values(VOCAB)
+  .flatMap(cat => cat.signs)
+  .filter(s => s.detect !== null);
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+let sentence = [];
+let currentDetected = null;
+let speechRate = 1.0;
+let isSpeaking = false;
+let hands = null;
+let stableWord = null;
+let stableCount = 0;
+let lastAutoAdded = null;
+let autoLockTimer = null;
+const STABLE_FRAMES = 14;
+let currentCat = 'greetings';
+
+// ══════════════════════════════════════════════════════════
+// BUILD UI
+// ══════════════════════════════════════════════════════════
+function buildUI() {
+  // Category tabs
+  const bar = document.getElementById('catBar');
+  Object.entries(VOCAB).forEach(([key, cat]) => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-tab' + (key === currentCat ? ' active' : '');
+    btn.textContent = cat.label;
+    btn.style.setProperty('--c', cat.color);
+    if (key === currentCat) { btn.style.background = cat.color; btn.style.color = '#000'; }
+    btn.onclick = () => switchCat(key);
+    bar.appendChild(btn);
+  });
+  renderGrid();
+}
+
+function switchCat(key) {
+  currentCat = key;
+  document.querySelectorAll('.cat-tab').forEach((t, i) => {
+    const k = Object.keys(VOCAB)[i];
+    const isActive = k === key;
+    t.classList.toggle('active', isActive);
+    t.style.background = isActive ? VOCAB[k].color : '';
+    t.style.color = isActive ? '#000' : '';
+  });
+  renderGrid();
+}
+
+function renderGrid() {
+  const grid = document.getElementById('vocabGrid');
+  grid.innerHTML = '';
+  VOCAB[currentCat].signs.forEach(sign => {
+    const card = document.createElement('div');
+    card.className = 'vocab-card';
+    card.innerHTML = `
+      ${sign.detect ? '<span class="cam-icon">📷</span>' : ''}
+      <div class="vc-emoji">${sign.emoji}</div>
+      <div class="vc-gloss">${sign.word}</div>
+      <div class="vc-spoken">${sign.spoken}</div>
+    `;
+    card.onclick = () => { sentence.push({...sign}); renderSentence(); };
+    grid.appendChild(card);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// CAMERA
+// ══════════════════════════════════════════════════════════
+async function startCamera() {
+  document.getElementById('startOverlay').style.display = 'none';
+  document.getElementById('camDot').className = 'dot loading';
+  document.getElementById('camLabel').textContent = 'Starting...';
+
+  const video = document.getElementById('videoEl');
+  const canvas = document.getElementById('overlayCanvas');
+  const ctx = canvas.getContext('2d');
+
+  hands.onResults(results => {
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (results.multiHandLandmarks?.length > 0) {
+      const lm = results.multiHandLandmarks[0];
+      drawConnectors(ctx, lm, HAND_CONNECTIONS, { color: 'rgba(0,229,160,0.35)', lineWidth: 2 });
+      drawLandmarks(ctx, lm, { color: '#00e5a0', lineWidth: 1, radius: 3 });
+
+      let matched = null;
+      for (const g of CAM_GESTURES) {
+        try { if (g.detect(lm)) { matched = g; break; } } catch(e) {}
+      }
+
+      if (matched) {
+        if (matched.word === stableWord) { stableCount++; }
+        else { stableWord = matched.word; stableCount = 1; }
+        const conf = Math.min(stableCount / STABLE_FRAMES, 1);
+        showDetected(matched, conf);
+        if (conf >= 1 && matched.word !== lastAutoAdded) {
+          lastAutoAdded = matched.word;
+          addDetectedSign();
+          clearTimeout(autoLockTimer);
+          autoLockTimer = setTimeout(() => { lastAutoAdded = null; }, 2200);
+        }
+      } else {
+        stableWord = null; stableCount = 0;
+        clearDetected();
+      }
+    } else {
+      stableWord = null; stableCount = 0;
+      clearDetected();
+    }
+  });
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    video.srcObject = stream;
+    await new Promise(r => video.onloadedmetadata = r);
+
+    const mpCam = new Camera(video, {
+      onFrame: async () => { await hands.send({ image: video }); },
+      width: 640, height: 480
+    });
+    mpCam.start();
+
+    document.getElementById('camDot').className = 'dot live';
+    document.getElementById('camLabel').textContent = 'Live · Hold gesture steady to auto-add';
+    setStatus('ready', 'Camera active — show your hand');
+  } catch(err) {
+    document.getElementById('camDot').className = 'dot';
+    document.getElementById('camLabel').textContent = 'Error';
+    setStatus('', 'Camera denied or unavailable');
+    const ov = document.getElementById('startOverlay');
+    ov.style.display = 'flex';
+    ov.querySelector('p').textContent = 'Camera access was denied. Please allow camera permissions and try again.';
+  }
+}
+
+function showDetected(gesture, conf) {
+  currentDetected = gesture;
+  const el = document.getElementById('detectedSign');
+  const catEntry = Object.values(VOCAB).find(c => c.signs.includes(gesture) || c.signs.some(s => s.word === gesture.word));
+  const color = catEntry?.color || '#00e5a0';
+
+  el.innerHTML = `
+    <div class="sign-big">${gesture.emoji}</div>
+    <div class="sign-name" style="color:${color}">${gesture.word}</div>
+    <div class="sign-spoken">"${gesture.spoken}"</div>
+    <div class="conf-bar-wrap" style="width:100%;margin-top:6px"><div class="conf-bar" style="width:${conf*100}%;background:${color}"></div></div>
+    <div class="sign-spoken" style="margin-top:4px">${Math.round(conf*100)}% stable${conf>=1?' — added!':''}</div>
+  `;
+  document.getElementById('addBtn').disabled = conf < 0.4;
+}
+
+function clearDetected() {
+  currentDetected = null;
+  document.getElementById('detectedSign').innerHTML = '<div class="no-sign">No hand detected</div>';
+  document.getElementById('addBtn').disabled = true;
+}
+
+function addDetectedSign() {
+  if (!currentDetected) return;
+  sentence.push({...currentDetected});
+  renderSentence();
+}
+
+// ══════════════════════════════════════════════════════════
+// SENTENCE
+// ══════════════════════════════════════════════════════════
+function renderSentence() {
+  const el = document.getElementById('sentenceDisplay');
+  const speakBtn = document.getElementById('speakBtn');
+  if (!sentence.length) {
+    el.innerHTML = '<span class="placeholder-txt">Select signs above or use camera...</span>';
+    speakBtn.disabled = true;
+    return;
+  }
+  speakBtn.disabled = false;
+  el.innerHTML = sentence.map((s, i) =>
+    `<span class="word-chip" onclick="removeWord(${i})" title="Click to remove">${s.emoji} ${s.spoken}</span>`
+  ).join('');
+}
+
+function removeWord(i) { sentence.splice(i, 1); renderSentence(); }
+
+function clearSentence() {
+  sentence = [];
+  renderSentence();
+  document.getElementById('outputText').textContent = '—';
+  setStatus('', 'Cleared');
+}
+
+function updateSpeed(v) {
+  speechRate = parseFloat(v);
+  document.getElementById('speedVal').textContent = speechRate.toFixed(1) + '×';
+}
+
+// ══════════════════════════════════════════════════════════
+// SPEECH
+// ══════════════════════════════════════════════════════════
+function speakSentence() {
+  if (isSpeaking) { window.speechSynthesis.cancel(); return; }
+  if (!sentence.length) return;
+
+  const fullText = sentence.map(s => s.spoken).join('. ');
+  document.getElementById('outputText').innerHTML = sentence.map((s, i) =>
+    `<span id="sp${i}">${s.spoken}</span>`
+  ).join(' ');
+
+  const utt = new SpeechSynthesisUtterance(fullText);
+  utt.rate = speechRate; utt.pitch = 1.05;
+
+  let wordIdx = 0;
+  utt.onboundary = e => {
+    if (e.name !== 'word') return;
+    document.querySelectorAll('#outputText span').forEach(el => el.classList.remove('speaking-word'));
+    const spans = document.querySelectorAll('#outputText span');
+    if (spans[wordIdx]) { spans[wordIdx].classList.add('speaking-word'); wordIdx++; }
+  };
+  utt.onstart = () => {
+    isSpeaking = true;
+    setStatus('speaking', `Speaking at ${speechRate.toFixed(1)}×`);
+    document.getElementById('speakBtn').textContent = '■ Stop';
+    document.getElementById('wave').classList.add('active');
+  };
+  utt.onend = utt.onerror = () => {
+    isSpeaking = false;
+    setStatus('ready', 'Done');
+    document.getElementById('speakBtn').textContent = '▶ Speak';
+    document.getElementById('wave').classList.remove('active');
+    document.querySelectorAll('#outputText span').forEach(el => el.classList.remove('speaking-word'));
+  };
+  window.speechSynthesis.speak(utt);
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot' + (state ? ' ' + state : '');
+  document.getElementById('statusTxt').textContent = text;
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+async function init() {
+  buildUI();
+  try {
+    hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.6 });
+    document.getElementById('loadMsg').textContent = 'Model ready!';
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById('loadingScreen').style.display = 'none';
+  } catch(err) {
+    document.getElementById('loadMsg').textContent = 'Failed to load model. Please refresh.';
+  }
+}
+
+init();
+</script>
+</body>
+</html>
